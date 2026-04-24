@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vibhuti & Mayank: The Great Indian Dash</title>
+    <style>
+        :root {
+            --vib-green: #27ae60;
+            --may-orange: #e67e22;
+            --bg: #fff9f0;
+        }
+        body {
+            margin: 0; font-family: 'Helvetica Neue', sans-serif;
+            background: var(--bg); display: flex; flex-direction: column;
+            align-items: center; justify-content: center; height: 100vh;
+        }
+        #game-box {
+            width: 800px; padding: 30px; background: white;
+            border-radius: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            text-align: center; border: 4px solid #f1c40f;
+        }
+        .lane {
+            height: 120px; margin: 20px 0; background: #f8f9fa;
+            border-radius: 60px; position: relative; border: 2px dashed #ccc;
+        }
+        .avatar {
+            position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+            font-size: 50px; transition: left 0.3s ease-out; z-index: 5;
+        }
+        .charge-bar-container {
+            width: 100px; height: 10px; background: #ddd;
+            position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+            border-radius: 5px; overflow: hidden;
+        }
+        .charge-fill { height: 100%; width: 0%; transition: width 0.05s; }
+        .turn-indicator {
+            font-size: 24px; font-weight: bold; margin: 10px; padding: 10px;
+            border-radius: 10px; transition: all 0.3s;
+        }
+        .active-v { background: var(--vib-green); color: white; transform: scale(1.1); }
+        .active-m { background: var(--may-orange); color: white; transform: scale(1.1); }
+        .finish {
+            position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
+            font-size: 40px; filter: drop-shadow(0 0 5px gold);
+        }
+        .instructions { color: #888; font-size: 0.9em; margin-bottom: 20px; }
+        #win-screen {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.95); z-index: 100;
+            flex-direction: column; align-items: center; justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-box">
+    <h2>🛤️ The Journey to the Heart</h2>
+    <p class="instructions">Hold your key to charge, release to move! Don't overcharge!<br>
+    <b>Vibhuti:</b> Hold 'Q' | <b>Mayank:</b> Hold 'P'</p>
+    
+    <div id="turn-display" class="turn-indicator active-v">Vibhuti's Turn! 🌾</div>
+
+    <div class="lane">
+        <div id="vibhuti" class="avatar">🚜</div>
+        <div class="charge-bar-container"><div id="v-charge" class="charge-fill" style="background: var(--vib-green);"></div></div>
+        <div class="finish">🏯</div> </div>
+
+    <div class="lane">
+        <div id="mayank" class="avatar">🛶</div>
+        <div class="charge-bar-container"><div id="m-charge" class="charge-fill" style="background: var(--may-orange);"></div></div>
+        <div class="finish">🕉️</div>
+    </div>
+    
+    <p>Difficulty: 
+        <select id="diff" onchange="resetGame()">
+            <option value="1500">Short Trip (2 min)</option>
+            <option value="4000" selected>Highway Drive (5 min)</option>
+            <option value="8000">The Grand Tour (10 min)</option>
+        </select>
+    </p>
+</div>
+
+<div id="win-screen">
+    <h1 id="winner-msg" style="font-size: 50px;"></h1>
+    <button onclick="resetGame()" style="padding: 15px 30px; cursor: pointer;">Play Again ❤️</button>
+</div>
+
+<script>
+    let turn = 'V'; // V or M
+    let vPos = 0, mPos = 0;
+    let charging = false;
+    let chargeVal = 0;
+    let chargeInterval;
+    const winLimit = () => parseInt(document.getElementById('diff').value);
+
+    function startCharging() {
+        if (charging) return;
+        charging = true;
+        chargeVal = 0;
+        chargeInterval = setInterval(() => {
+            chargeVal += 2;
+            if (chargeVal > 100) chargeVal = 100; // Visual cap
+            document.getElementById(turn === 'V' ? 'v-charge' : 'm-charge').style.width = chargeVal + '%';
+        }, 20);
+    }
+
+    function releaseCharging() {
+        if (!charging) return;
+        clearInterval(chargeInterval);
+        charging = false;
+        
+        let moveDistance = chargeVal;
+        
+        // Overcharge Penalty: If they hold too long (95%+), they trip!
+        if (chargeVal >= 98) {
+            alert(turn === 'V' ? "Vibhuti got distracted by a Sugarcane farm! 0 move." : "Mayank got caught in the Ganga Aarti! 0 move.");
+            moveDistance = 0;
+        }
+
+        if (turn === 'V') {
+            vPos += moveDistance * 5;
+            document.getElementById('vibhuti').style.left = Math.min((vPos / winLimit()) * 90, 90) + '%';
+            if (vPos >= winLimit()) return endGame("Vibhuti reached Varanasi first! 🌾👑");
+            turn = 'M';
+            updateUI('Mayank\'s Turn! 🛶', 'active-m', 'active-v');
+        } else {
+            mPos += moveDistance * 5;
+            document.getElementById('mayank').style.left = Math.min((mPos / winLimit()) * 90, 90) + '%';
+            if (mPos >= winLimit()) return endGame("Mayank reached Muzaffarnagar first! 🛶👑");
+            turn = 'V';
+            updateUI('Vibhuti\'s Turn! 🌾', 'active-v', 'active-m');
+        }
+
+        // Reset bars
+        document.getElementById('v-charge').style.width = '0%';
+        document.getElementById('m-charge').style.width = '0%';
+    }
+
+    function updateUI(text, addCls, remCls) {
+        const el = document.getElementById('turn-display');
+        el.innerText = text;
+        el.classList.add(addCls);
+        el.classList.remove(remCls);
+    }
+
+    function endGame(msg) {
+        document.getElementById('win-screen').style.display = 'flex';
+        document.getElementById('winner-msg').innerText = msg;
+    }
+
+    function resetGame() {
+        vPos = 0; mPos = 0; turn = 'V';
+        document.getElementById('vibhuti').style.left = '0%';
+        document.getElementById('mayank').style.left = '0%';
+        document.getElementById('win-screen').style.display = 'none';
+        updateUI('Vibhuti\'s Turn! 🌾', 'active-v', 'active-m');
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (turn === 'V' && e.key.toLowerCase() === 'q') startCharging();
+        if (turn === 'M' && e.key.toLowerCase() === 'p') startCharging();
+    });
+
+    window.addEventListener('keyup', (e) => {
+        if (turn === 'V' && e.key.toLowerCase() === 'q') releaseCharging();
+        if (turn === 'M' && e.key.toLowerCase() === 'p') releaseCharging();
+    });
+</script>
+</body>
+</html>
